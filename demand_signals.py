@@ -22,6 +22,7 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
+EVENTS_PROVIDER = os.environ.get("EVENTS_PROVIDER", "free")
 PREDICTHQ_API_KEY = os.environ.get("PREDICTHQ_API_KEY", "")
 DATAFORSEO_LOGIN = os.environ.get("DATAFORSEO_LOGIN", "")
 DATAFORSEO_PASSWORD = os.environ.get("DATAFORSEO_PASSWORD", "")
@@ -80,7 +81,11 @@ def fetch_predicthq_events(
     """Fetch upcoming events near a location from PredictHQ.
 
     cache_only=True: never make a live API call; return cached data or empty.
+    Returns empty when EVENTS_PROVIDER != "predicthq".
     """
+    if EVENTS_PROVIDER != "predicthq":
+        return {"events": [], "source": "PredictHQ", "_disabled": True,
+                "note": "PredictHQ disabled (EVENTS_PROVIDER=free). Using AI event finder."}
     if not PREDICTHQ_API_KEY:
         return {
             "error": "PREDICTHQ_API_KEY not set.",

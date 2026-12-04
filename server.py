@@ -36,7 +36,7 @@ from weather import get_weather_moments, is_offer_triggered, get_offer_forecast
 from moments_engine import evaluate_hotel, explain_moments, run_backtest, load_json, _free_rooms
 from data_refresh import refresh_holidays
 from local_events import discover_events, get_approved_events
-from demand_signals import fetch_predicthq_events, fetch_competitor_prices
+from demand_signals import fetch_predicthq_events, fetch_competitor_prices, EVENTS_PROVIDER
 from inventory import store as inventory_store
 import engine_db
 
@@ -78,14 +78,17 @@ def _refresh_paid_caches(force_events: bool = False):
         region = hotel.get("region", "Lecco,Lombardy,Italy")
         town = hotel.get("town", "varenna")
 
-        try:
-            result = fetch_predicthq_events(lat, lon, radius_km=30, days_ahead=90)
-            if result.get("_from_cache"):
-                _log.info("PredictHQ cache fresh for %s", hotel["name"])
-            elif "error" not in result:
-                _log.info("PredictHQ cache refreshed for %s (%d events)", hotel["name"], len(result.get("events", [])))
-        except Exception as exc:
-            _log.warning("PredictHQ refresh failed for %s: %s", hotel["name"], exc)
+        if EVENTS_PROVIDER == "predicthq":
+            try:
+                result = fetch_predicthq_events(lat, lon, radius_km=30, days_ahead=90)
+                if result.get("_from_cache"):
+                    _log.info("PredictHQ cache fresh for %s", hotel["name"])
+                elif "error" not in result:
+                    _log.info("PredictHQ cache refreshed for %s (%d events)", hotel["name"], len(result.get("events", [])))
+            except Exception as exc:
+                _log.warning("PredictHQ refresh failed for %s: %s", hotel["name"], exc)
+        else:
+            _log.info("PredictHQ skipped (EVENTS_PROVIDER=%s)", EVENTS_PROVIDER)
 
         try:
             result = fetch_competitor_prices(location_name=region, keyword=f"hotel {town} lake como")
@@ -526,7 +529,7 @@ def list_local_events(hotel_id: str | None = None) -> dict:
 
 @mcp.tool()
 def demand_events(hotel_id: str | None = None, days_ahead: int = 90) -> dict:
-    """Upcoming events near a hotel from PredictHQ (cached data).
+    """Upcoming events near a hotel (PredictHQ when enabled, otherwise AI event finder).
     Data refreshes automatically once a day at server startup.
 
     hotel_id: hotel to check (defaults to demo hotel).
@@ -534,6 +537,10 @@ def demand_events(hotel_id: str | None = None, days_ahead: int = 90) -> dict:
     hotel = MOMENTS_HOTEL_BY_ID.get(hotel_id or "villa-glicine")
     if not hotel:
         return {"error": f"Hotel not found: {hotel_id}"}
+    if EVENTS_PROVIDER != "predicthq":
+        events = get_approved_events(hotel, MOMENTS_DATA)
+        return {"events": events, "count": len(events), "source": "AI event finder",
+                "note": "PredictHQ disabled. Showing AI-discovered local events."}
     lat = hotel.get("lat", 46.01)
     lon = hotel.get("lon", 9.28)
     return fetch_predicthq_events(lat, lon, radius_km=30, days_ahead=days_ahead, cache_only=True)
@@ -1007,10 +1014,14 @@ def api_demand_events(
     hotel_id: str | None = Query(None, description="Hotel ID (defaults to demo hotel)"),
     days_ahead: int = Query(90, ge=1, le=365, description="Days to look ahead"),
 ):
-    """Upcoming events from PredictHQ that could drive travel demand. Requires PREDICTHQ_API_KEY."""
+    """Upcoming events that could drive travel demand. Uses PredictHQ when enabled, otherwise AI event finder."""
     hotel = _resolve_hotel(hotel_id)
     if not hotel:
         raise HTTPException(status_code=404, detail=f"Hotel not found: {hotel_id}")
+    if EVENTS_PROVIDER != "predicthq":
+        events = get_approved_events(hotel, MOMENTS_DATA)
+        return {"events": events, "count": len(events), "source": "AI event finder",
+                "note": "PredictHQ disabled. Showing AI-discovered local events."}
     lat = hotel.get("lat", 46.01)
     lon = hotel.get("lon", 9.28)
     return fetch_predicthq_events(lat, lon, radius_km=30, days_ahead=days_ahead)
