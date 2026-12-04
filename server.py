@@ -25,16 +25,16 @@ from zoneinfo import ZoneInfo
 
 import uvicorn
 
-# Fix opentelemetry._logs.get_logger signature for FastAPI 0.165+ telemetry
+# Fix opentelemetry._logs.get_logger for FastAPI 0.165+ telemetry
 try:
     from opentelemetry import _logs as _otel_logs
-    _orig_get_logger = _otel_logs.get_logger
-    import inspect
-    _sig = inspect.signature(_orig_get_logger)
-    if len(_sig.parameters) < 2:
-        def _patched_get_logger(name, *args, **kwargs):
-            return _orig_get_logger(name)
-        _otel_logs.get_logger = _patched_get_logger
+    _orig_gl = _otel_logs.get_logger
+    def _safe_get_logger(*a, **kw):
+        try:
+            return _orig_gl(*a, **kw)
+        except TypeError:
+            return _orig_gl(a[0]) if a else _orig_gl("unknown")
+    _otel_logs.get_logger = _safe_get_logger
 except Exception:
     pass
 
