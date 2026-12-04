@@ -585,18 +585,6 @@ api = FastAPI(
     version="1.0.0",
 )
 
-from starlette.requests import Request
-from starlette.responses import PlainTextResponse
-import traceback as _tb
-
-@api.exception_handler(Exception)
-async def _debug_exception_handler(request: Request, exc: Exception):
-    return PlainTextResponse(
-        f"ERROR: {type(exc).__name__}: {exc}\n\n{_tb.format_exc()}",
-        status_code=500,
-    )
-
-
 @api.get("/", include_in_schema=False)
 def root():
     return RedirectResponse("/docs")
