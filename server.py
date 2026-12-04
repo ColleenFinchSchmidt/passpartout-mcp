@@ -2212,4 +2212,16 @@ if __name__ == "__main__":
         )
         combined.mount("/", app=api)
 
+        # Temporary: expose crash tracebacks on the combined Starlette app
+        import traceback as _tb
+        from starlette.requests import Request as _Req
+        from starlette.responses import PlainTextResponse as _Plain
+        combined.add_exception_handler(
+            Exception,
+            lambda req, exc: _Plain(
+                f"ERROR: {type(exc).__name__}: {exc}\n\n{_tb.format_exc()}",
+                status_code=500,
+            ),
+        )
+
         uvicorn.run(combined, host=host, port=int(os.environ.get("PORT", "8000")))
