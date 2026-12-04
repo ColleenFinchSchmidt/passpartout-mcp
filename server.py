@@ -591,6 +591,11 @@ def root():
     return RedirectResponse("/docs")
 
 
+@api.get("/api/health")
+def health():
+    return {"ok": True, "events_provider": EVENTS_PROVIDER, "started": _PROCESS_STARTED_AT}
+
+
 @api.get("/api/moments", tags=["Moments"])
 def api_moments(city: str = Query("Milan", description="City name ('Milan' or 'Turin' in the demo)")):
     """Live weather and moments that trigger getaway offers from this city."""
