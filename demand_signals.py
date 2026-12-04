@@ -5,7 +5,10 @@ Two data sources, each gated behind its own API key:
   PREDICTHQ_API_KEY  — PredictHQ event-demand intelligence (free tier: 2 locations)
   DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD — DataForSEO Google Hotels competitor pricing
 
-Both are optional.  When a key is missing the function returns a helpful
+EVENTS_PROVIDER env var ("free" | "predicthq", default "free") controls whether
+PredictHQ is called. When "free", only the AI event finder and local events are used.
+
+Both API keys are optional.  When a key is missing the function returns a helpful
 error dict instead of crashing.
 
 Results are cached to disk and refreshed once per day to protect costs.
@@ -22,6 +25,7 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
+EVENTS_PROVIDER = os.environ.get("EVENTS_PROVIDER", "free")
 PREDICTHQ_API_KEY = os.environ.get("PREDICTHQ_API_KEY", "")
 DATAFORSEO_LOGIN = os.environ.get("DATAFORSEO_LOGIN", "")
 DATAFORSEO_PASSWORD = os.environ.get("DATAFORSEO_PASSWORD", "")
@@ -80,7 +84,11 @@ def fetch_predicthq_events(
     """Fetch upcoming events near a location from PredictHQ.
 
     cache_only=True: never make a live API call; return cached data or empty.
+    When EVENTS_PROVIDER=free, returns empty without any API call.
     """
+    if EVENTS_PROVIDER != "predicthq":
+        return {"events": [], "source": "PredictHQ", "_disabled": True,
+                "note": "PredictHQ disabled (EVENTS_PROVIDER=free). Using AI event finder."}
     if not PREDICTHQ_API_KEY:
         return {
             "error": "PREDICTHQ_API_KEY not set.",
