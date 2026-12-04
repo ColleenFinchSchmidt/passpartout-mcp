@@ -426,9 +426,8 @@ def score_seasonal(target_date: date, data_dir: Path, hotel_id: str | None = Non
             "source_url": source_url, "weight": weight,
         })
 
-    # PredictHQ events (only when EVENTS_PROVIDER=predicthq)
-    from demand_signals import EVENTS_PROVIDER
-    if hotel and EVENTS_PROVIDER == "predicthq":
+    # PredictHQ events (labelled "Source: PredictHQ")
+    if hotel:
         lat = hotel.get("lat", hotel.get("coords", {}).get("lat"))
         lon = hotel.get("lon", hotel.get("coords", {}).get("lon"))
         if lat and lon:
